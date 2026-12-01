@@ -543,9 +543,7 @@ test_local_config_passthrough_ignores_a_non_table() {
 
 # Same contract, exercised through the real, shipped ~/.config/wezterm/
 # wezterm.lua rather than calling M.config directly: local.lua absent
-# entirely, and local.lua returning something that is not a table, must
-# both still produce a working config. wezterm.lua's own pcall/type guard
-# around dofile(local.lua) is what this is actually testing.
+# entirely, so the legacy file can still supply overrides.
 test_local_lua_absent_still_builds_a_working_config() {
   setup
   DRY_RUN=false "$TEEUP" configure wezterm >/dev/null
@@ -555,6 +553,10 @@ test_local_lua_absent_still_builds_a_working_config() {
     return "$(missing_tool_status)"
   fi
   rm -f "$WEZ/local.lua"
+  printf 'return { font_size = 23 }\n' > "$TEST_HOME/.wezterm_local.lua"
+  mkdir -p "$TEST_HOME/.local/state/teeup"
+  local marker="$TEST_HOME/.local/state/teeup/wezterm-local-error"
+  printf 'stale error\n' > "$marker"
   local fake_dir driver out
   fake_dir="$(mktemp -d)"
   _wezterm_write_fake_module "$fake_dir"
@@ -564,6 +566,7 @@ package.path = "$fake_dir/?.lua;" .. package.path
 local config = dofile("$WEZ/wezterm.lua")
 print("SCROLLBACK=" .. tostring(config.scrollback_lines))
 print("HAS_FONT=" .. tostring(config.font ~= nil))
+print("FONT_SIZE=" .. tostring(config.font_size))
 DRIVER
   out="$(
     WEZTERM_TEST_HOME="$TEST_HOME" WEZTERM_TEST_CONFIG_DIR="$WEZ" \
@@ -573,6 +576,8 @@ DRIVER
   rm -f "$driver"
   assert_contains "$out" "SCROLLBACK=10000" "a missing local.lua should still leave teeup's defaults in place" || return 1
   assert_contains "$out" "HAS_FONT=true" || return 1
+  assert_contains "$out" "FONT_SIZE=23" || return 1
+  [[ ! -e "$marker" ]] || return 1
   assert_not_contains "$out" "LOG_ERROR" "teeup.wezterm should still have loaded" || return 1
   cleanup_test_env
 }
@@ -586,22 +591,72 @@ test_local_lua_returning_a_non_table_still_builds_a_working_config() {
     return "$(missing_tool_status)"
   fi
   printf 'return "not a table"\n' > "$WEZ/local.lua"
-  local fake_dir driver out
+  printf 'legacy_loaded = true\nreturn { font_size = 23 }\n' > "$TEST_HOME/.wezterm_local.lua"
+  local fake_dir driver out state marker
+  state="$TEST_HOME/.local/state/teeup"
+  marker="$state/wezterm-local-error"
+  mkdir -p "$state"
   fake_dir="$(mktemp -d)"
   _wezterm_write_fake_module "$fake_dir"
   driver="$(mktemp)"
   cat > "$driver" <<DRIVER
 package.path = "$fake_dir/?.lua;" .. package.path
+local wezterm = require("wezterm")
+local handler
+wezterm.on = function(event, callback)
+  if event == "window-config-reloaded" then
+    assert(not handler, "duplicate reload handler")
+    handler = callback
+  end
+end
+local toasts = 0
+local window = { toast_notification = function(_, _, message)
+  toasts = toasts + 1
+  print(message)
+end }
+
 local config = dofile("$WEZ/wezterm.lua")
-print("SCROLLBACK=" .. tostring(config.scrollback_lines))
+assert(config.font_size == 16, "broken local.lua must suppress legacy overrides")
+assert(not legacy_loaded, "legacy file should not run when local.lua exists")
+handler(window)
+handler(window)
+assert(toasts == 1, "only one toast per config load")
+
+-- A previously installed thin config can pass the legacy table directly.
+local local_file = assert(io.open("$WEZ/local.lua", "w"))
+local_file:write("error('workspace runtime error')")
+local_file:close()
+local layer = require("teeup.wezterm")
+assert(layer.config({ font_size = 23 }, "$state").font_size == 16)
+handler(window)
+assert(toasts == 2, "another broken load should show another toast")
 DRIVER
   out="$(
     WEZTERM_TEST_HOME="$TEST_HOME" WEZTERM_TEST_CONFIG_DIR="$WEZ" \
       XDG_CONFIG_HOME="$TEST_HOME/.config" "$WEZTERM_LUA" "$driver" 2>&1
-  )"
+  )" || { printf '%s\n' "$out"; return 1; }
+  assert_contains "$out" "LOG_ERROR: " || return 1
+  assert_contains "$out" "must return a table" || return 1
+  assert_contains "$out" "Ctrl+Shift+L" || return 1
+  assert_contains "$(cat "$marker")" "workspace runtime error" || return 1
+
+  local rc=0
+  out="$("$TEEUP" doctor wezterm 2>&1)" || rc=$?
+  assert_equals "1" "$rc" || return 1
+  assert_contains "$out" "$WEZ/local.lua" || return 1
+  assert_contains "$out" "workspace runtime error" || return 1
+  assert_contains "$out" 'Fix ~/.config/wezterm/local.lua, then reload WezTerm' || return 1
+
+  printf 'return { font_size = 19 }\n' > "$WEZ/local.lua"
+  cat > "$driver" <<DRIVER
+package.path = "$fake_dir/?.lua;" .. package.path
+assert(dofile("$WEZ/wezterm.lua").font_size == 19)
+DRIVER
+  WEZTERM_TEST_HOME="$TEST_HOME" WEZTERM_TEST_CONFIG_DIR="$WEZ" \
+    XDG_CONFIG_HOME="$TEST_HOME/.config" "$WEZTERM_LUA" "$driver" || return 1
+  [[ ! -e "$marker" ]] || return 1
   rm -rf "$fake_dir"
   rm -f "$driver"
-  assert_contains "$out" "SCROLLBACK=10000" "a local.lua that returns a non-table should be ignored, not break the config" || return 1
   cleanup_test_env
 }
 

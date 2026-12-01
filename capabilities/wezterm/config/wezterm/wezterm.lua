@@ -188,11 +188,14 @@ package.path = teeup_search_path .. ";" .. package.path
 -- Machine-specific settings. local.lua may set font_size, workspaces,
 -- hyperlink_rules and a config passthrough for anything else; see the
 -- comments in that file.
-local overrides = {}
-local ok, loaded = pcall(dofile, wezterm.config_dir .. "/local.lua")
-if ok and type(loaded) == "table" then
-  overrides = loaded
-else
+-- The layer loads local.lua and reports errors. Only look for the old file
+-- when local.lua is absent.
+local overrides
+local local_path = wezterm.config_dir .. "/local.lua"
+local file, _, errno = io.open(local_path, "r")
+if file then
+  file:close()
+elseif errno == 2 then -- ENOENT
   -- The pre-teeup dotfiles repo kept this table in ~/.wezterm_local.lua.
   local ok_legacy, legacy = pcall(dofile, wezterm.home_dir .. "/.wezterm_local.lua")
   if ok_legacy and type(legacy) == "table" then
@@ -216,6 +219,13 @@ else
   )
   config = wezterm.config_builder()
   config.font = wezterm.font_with_fallback({ "JetBrainsMono Nerd Font" })
+  if file then
+    local ok, loaded = pcall(dofile, local_path)
+    if ok and type(loaded) == "table" then
+      overrides = loaded
+    end
+  end
+  overrides = overrides or {}
   config.font_size = overrides.font_size or 16.0
 end
 

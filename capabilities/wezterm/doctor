@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+
+marker="$TEEUP_STATE_DIR/wezterm-local-error"
+if [[ -f "$marker" ]]; then
+  detail="$(cat "$marker" 2>/dev/null)" || detail="could not read $marker"
+  doctor_fail "WezTerm reported an error in local.lua: ${detail:-see the WezTerm debug overlay (Ctrl+Shift+L)}" \
+    'Fix ~/.config/wezterm/local.lua, then reload WezTerm'
+fi
+
+doctor_verdict

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **Missing commands for apps installed outside Homebrew.** Install and doctor now explain how to add a missing command such as VS Code's `code` when teeup uses an existing app.
+- **WezTerm reports broken local overrides.** If `local.lua` raises an error or returns a value other than a table, WezTerm uses teeup's defaults and reports the error in a notification, the debug overlay and `teeup doctor wezterm`. The fix reaches existing installs through `teeup update`.
 
 ## [0.4.0-beta] - 2026-11-03
 
