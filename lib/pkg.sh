@@ -383,6 +383,24 @@ EOF_APPS
   [[ "$found" == "true" ]]
 }
 
+# cask_app_command_fix <capability> <cask>
+cask_app_command_fix() {
+  local app
+  app="$(cap_apps "$1")"
+  printf 'Add the command from %s.app, or run `brew install --cask --force %s` to replace the existing app and install its command through Homebrew.\n' "$app" "$2"
+}
+
+# cask_warn_missing_app_commands <capability>
+cask_warn_missing_app_commands() {
+  local cap="$1" cask="${TEEUP_SKIPPED_APP_CASK:-}" command_name
+  [[ -n "$cask" ]] || return 0
+  for command_name in $(cap_meta_get "$cap" provides); do
+    if ! have "$command_name"; then
+      warn "$command_name is not on PATH (a lazy shim does not count). $(cask_app_command_fix "$cap" "$cask")"
+    fi
+  done
+}
+
 # cask_app_missing <capability> <cask> -> the first app the capability
 # declares that is missing, when <cask> is the capability's only cask; prints
 # nothing and fails otherwise. With one cask, every app the capability
@@ -438,6 +456,7 @@ cask_install() {
     done <<EOF_APPS
 $(cap_apps "$TEEUP_CAP")
 EOF_APPS
+    TEEUP_SKIPPED_APP_CASK="$cask"
     return 0
   fi
   run_cmd brew install --cask "$cask" && ok_unless_dry "Installed $cask (cask)"

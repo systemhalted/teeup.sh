@@ -341,6 +341,7 @@ _doctor_mise_tools_check() {
 
 doctor_metadata_check() {
   local cap="$1" item candidate found app command_name command_path mise_tool fix detail
+  local hand_installed_cask=""
   # Without the backend's own command there is no way to ask whether anything
   # is installed, and "not installed" would be teeup asserting something it
   # never checked. Say what is actually true: the check could not run.
@@ -422,6 +423,7 @@ doctor_metadata_check() {
     if cask_installed "$item"; then
       doctor_ok "cask $item is installed."
     elif cask_apps_already_here "$cap" "$item"; then
+      hand_installed_cask="$item"
       doctor_ok "cask $item is not installed; the app it provides was installed another way, and teeup uses that."
     else
       _doctor_report_failure "$cap" "cask $item is not installed." "teeup install $cap"
@@ -466,7 +468,11 @@ EOF_APPS
     if have "$item"; then
       doctor_ok "$item is on PATH."
     else
-      _doctor_report_failure "$cap" "$item is not on PATH (a lazy shim does not count)." "teeup install $cap"
+      fix="teeup install $cap"
+      if [[ -n "$hand_installed_cask" ]]; then
+        fix="$(cask_app_command_fix "$cap" "$hand_installed_cask")"
+      fi
+      _doctor_report_failure "$cap" "$item is not on PATH (a lazy shim does not count)." "$fix"
     fi
   done
   return 0

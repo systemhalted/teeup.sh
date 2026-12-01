@@ -1124,6 +1124,39 @@ EOF2
   cleanup_test_env
 }
 
+setup_widget_without_cask() {
+  setup
+  make_cap widget "" "widget-app" "Widget" "widget-cli"
+  mock_command_script brew <<'EOF2'
+case "$1" in --version) echo "Homebrew 4.0.0" ;; *) exit 1 ;; esac
+EOF2
+  export TEEUP_TEST_MISSING=widget-cli
+}
+
+test_metadata_check_gives_a_fix_for_a_hand_installed_apps_command() {
+  setup_widget_without_cask
+  mkdir -p "$TEEUP_APPS_DIR/Widget.app/Contents"
+  : > "$TEEUP_APPS_DIR/Widget.app/Contents/Info.plist"
+  doctor_metadata_check widget >/dev/null 2>&1
+  local report
+  report="$(cat "$REPORT")"
+  assert_contains "$report" "widget-cli is not on PATH" || return 1
+  assert_contains "$report" "brew install --cask --force widget-app" || return 1
+  assert_contains "$report" "Widget.app" || return 1
+  assert_not_contains "$report" "teeup install widget" || return 1
+  cleanup_test_env
+}
+
+test_metadata_check_keeps_the_install_fix_for_a_missing_apps_command() {
+  setup_widget_without_cask
+  doctor_metadata_check widget >/dev/null 2>&1
+  local finding
+  finding="$(grep 'widget-cli is not on PATH' "$REPORT")"
+  assert_contains "$finding" "teeup install widget" || return 1
+  assert_not_contains "$finding" "brew install --cask --force" || return 1
+  cleanup_test_env
+}
+
 run_test "fail prints and records against the current capability" test_fail_prints_and_records_against_the_current_capability
 run_test "fail flattens tabs and newlines" test_fail_flattens_tabs_and_newlines_so_one_failure_is_one_record
 run_test "record without a report is a no-op" test_record_without_a_report_is_a_no_op
@@ -1190,4 +1223,6 @@ run_test "mise_tools check only warns when mise is skipped" test_mise_tools_chec
 run_test "mise_tools check warns when another copy comes first" test_mise_tools_check_warns_when_another_copy_comes_first
 run_test "mise_tools check warns once about MISE_GLOBAL_CONFIG_FILE" test_mise_tools_check_warns_once_about_mise_global_config_file
 run_test "metadata check names macos when a listed cask lost its app" test_metadata_check_names_macos_when_a_listed_cask_lost_its_app
+run_test "metadata check gives a fix for a hand-installed app's command" test_metadata_check_gives_a_fix_for_a_hand_installed_apps_command
+run_test "metadata check keeps the install fix for a missing app's command" test_metadata_check_keeps_the_install_fix_for_a_missing_apps_command
 print_summary

@@ -125,7 +125,17 @@ cap_run() {
   # the capability script it is about to run.
   TEEUP_RUN_NA_EXIT="$TEEUP_CAP_NA_EXIT" \
   run_logged "$name $verb" "$interactive" \
-    bash -eu -c 'source "$TEEUP_PATH/lib/all.sh"; answers_load; source "$1"' bash "$script" || rc=$?
+    bash -eu -c '
+      source "$TEEUP_PATH/lib/all.sh"
+      answers_load
+      TEEUP_SKIPPED_APP_CASK=""
+      source "$1"
+      TEEUP_CAP_SCRIPT_STATUS=$?
+      if [[ "$1" == */install && "$TEEUP_CAP_SCRIPT_STATUS" -eq 0 ]]; then
+        cask_warn_missing_app_commands "$TEEUP_CAP"
+      fi
+      exit "$TEEUP_CAP_SCRIPT_STATUS"
+    ' bash "$script" || rc=$?
   if [[ $rc -eq $TEEUP_CAP_NA_EXIT && -e "$na_marker" ]]; then
     TEEUP_CAP_NA=true
     rc=0

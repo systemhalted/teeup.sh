@@ -648,6 +648,37 @@ EOF2
   cleanup_test_env
 }
 
+setup_vscode_without_cask() {
+  setup
+  mock_command brew 1 ""
+  mkdir -p "$TEEUP_APPS_DIR/Visual Studio Code.app/Contents"
+  : > "$TEEUP_APPS_DIR/Visual Studio Code.app/Contents/Info.plist"
+}
+
+test_cask_install_warns_when_only_a_lazy_command_exists() {
+  setup_vscode_without_cask
+  mkdir -p "$TEEUP_STATE_DIR/shims"
+  ln -s /bin/true "$TEEUP_STATE_DIR/shims/code"
+  export PATH="$TEEUP_STATE_DIR/shims:$PATH"
+  local out
+  out="$(cap_run vscode install 2>&1)"
+  assert_contains "$out" "code is not on PATH" || return 1
+  assert_contains "$out" "Add the command from Visual Studio Code.app" || return 1
+  assert_contains "$out" "brew install --cask --force visual-studio-code" || return 1
+  assert_contains "$out" "replace the existing app" || return 1
+  cleanup_test_env
+}
+
+test_cask_install_has_no_warning_when_the_app_command_exists() {
+  setup_vscode_without_cask
+  mock_command code 0 ""
+  local out
+  out="$(cap_run vscode install 2>&1)"
+  assert_not_contains "$out" "code is not on PATH" || return 1
+  assert_not_contains "$out" "brew install --cask --force" || return 1
+  cleanup_test_env
+}
+
 test_cask_install_installs_when_the_app_is_missing() {
   setup
   mock_command_script brew <<'EOF2'
@@ -779,4 +810,6 @@ run_test "cask install leaves a listed cask with its app" test_cask_install_leav
 run_test "upgrade all leaves out a cask whose app is gone" test_upgrade_all_leaves_out_a_cask_whose_app_is_gone
 run_test "upgrade all names only the casks that failed" test_upgrade_all_names_only_the_casks_that_failed
 run_test "cask uninstall forces a cask whose app is gone" test_cask_uninstall_forces_a_cask_whose_app_is_gone
+run_test "cask install warns when only a lazy command exists" test_cask_install_warns_when_only_a_lazy_command_exists
+run_test "cask install has no warning when the app command exists" test_cask_install_has_no_warning_when_the_app_command_exists
 print_summary
