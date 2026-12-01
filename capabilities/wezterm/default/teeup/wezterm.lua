@@ -259,9 +259,63 @@ function M.hyperlink_rules(overrides)
   return rules
 end
 
+-- The reload event fires for each window. Keep one pending toast for this Lua
+-- context and reuse its handler if M.config is called again in the same context.
+local local_error_toast
+local local_error_handler_registered = false
+
+local function local_overrides(overrides, state_dir)
+  local path = wezterm.config_dir .. "/local.lua"
+  local marker = state_dir .. "/wezterm-local-error"
+  local_error_toast = nil
+
+  local file, _, errno = io.open(path, "r")
+  if errno == 2 then -- ENOENT
+    os.remove(marker)
+    return overrides or {}
+  end
+  if file then
+    file:close()
+  end
+  -- A wezterm.lua copied by an older teeup runs local.lua itself and passes
+  -- the result. Running it again would register its wezterm.on callbacks
+  -- twice, so trust that table; a migration replaces unedited copies.
+  if overrides ~= nil then
+    return overrides
+  end
+
+  local ok, loaded = pcall(dofile, path)
+  if ok and type(loaded) == "table" then
+    os.remove(marker)
+    return loaded
+  end
+
+  local detail = ok and ("must return a table, got " .. type(loaded)) or tostring(loaded)
+  local message = path .. " has an error, so WezTerm uses teeup's defaults. " .. detail
+  wezterm.log_error("teeup: " .. message)
+  local_error_toast = message .. " Ctrl+Shift+L shows details."
+  if not local_error_handler_registered then
+    wezterm.on("window-config-reloaded", function(window)
+      if local_error_toast then
+        local message = local_error_toast
+        local_error_toast = nil
+        window:toast_notification("teeup", message)
+      end
+    end)
+    local_error_handler_registered = true
+  end
+
+  local report = io.open(marker, "w")
+  if report then
+    report:write(path, ": ", detail, "\n")
+    report:close()
+  end
+  return {}
+end
+
 function M.config(overrides, state_dir)
-  overrides = overrides or {}
   state_dir = state_dir or STATE
+  overrides = local_overrides(overrides, state_dir)
   local config = wezterm.config_builder()
 
   -- Fonts. Ligatures on; Devanagari falls back to a system face. No weight

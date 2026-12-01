@@ -27,6 +27,12 @@ teeup copies the two files in `~/.config/wezterm` one time.
 
 If you edit one of these two files, press Cmd+Shift+R to reload the configuration.
 
+If `local.lua` raises an error or returns a value other than a table, WezTerm
+uses teeup's defaults and shows a notification. Press Ctrl+Shift+L to see
+the error in WezTerm, or run `teeup doctor wezterm`. Fix `local.lua` and reload
+the configuration to clear the report. WezTerm reads the legacy
+`~/.wezterm_local.lua` only when `local.lua` is absent.
+
 ## Keys
 
 The leader key is Ctrl+Space.

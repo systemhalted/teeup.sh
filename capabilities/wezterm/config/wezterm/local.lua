@@ -1,6 +1,8 @@
 -- ~/.config/wezterm/local.lua - machine-specific WezTerm settings.
 -- Return a table. Everything is optional. This file is yours; teeup ships it
 -- once with every entry commented out and never touches it again.
+-- Uncomment this line if you use home in the workspace paths below.
+-- local home = os.getenv("HOME")
 return {
   -- Font size for this machine. The family itself comes from
   -- `teeup install font <name>`, so it is not set here.
@@ -11,8 +13,8 @@ return {
   -- a fuzzy picker, with every other open workspace after them. If a
   -- workspace is not open yet, WezTerm creates it in `cwd`.
   -- workspaces = {
-  --   { key = "e", name = "work", cwd = "/Users/you/Work" },
-  --   { key = "p", name = "personal", cwd = "/Users/you/Personal" },
+  --   { key = "e", name = "work", cwd = home .. "/Work" },
+  --   { key = "p", name = "personal", cwd = home .. "/Personal" },
   -- },
 
   -- Extra Cmd+Click patterns, appended to WezTerm's defaults and teeup's
