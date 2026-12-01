@@ -645,7 +645,16 @@ DRIVER
   assert_equals "1" "$rc" || return 1
   assert_contains "$out" "$WEZ/local.lua" || return 1
   assert_contains "$out" "workspace runtime error" || return 1
-  assert_contains "$out" 'Fix ~/.config/wezterm/local.lua, then reload WezTerm' || return 1
+  assert_contains "$out" 'Fix ~/.config/wezterm/local.lua, then reload WezTerm (Cmd+Shift+R)' || return 1
+  assert_not_contains "$out" "older than your last change" || return 1
+
+  # An edit after the report: doctor still fails, and says the report is old.
+  touch -t 202001010000 "$marker"
+  touch "$WEZ/local.lua"
+  rc=0
+  out="$("$TEEUP" doctor wezterm 2>&1)" || rc=$?
+  assert_equals "1" "$rc" || return 1
+  assert_contains "$out" "older than your last change to local.lua" || return 1
 
   printf 'return { font_size = 19 }\n' > "$WEZ/local.lua"
   cat > "$driver" <<DRIVER

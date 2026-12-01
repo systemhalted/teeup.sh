@@ -1,10 +1,17 @@
 #!/usr/bin/env bash
 
+# The teeup layer writes this file when WezTerm loads a broken local.lua and
+# removes it after a clean load. Doctor does not run WezTerm itself.
 marker="$TEEUP_STATE_DIR/wezterm-local-error"
+local_lua="${XDG_CONFIG_HOME:-$HOME/.config}/wezterm/local.lua"
 if [[ -f "$marker" ]]; then
   detail="$(cat "$marker" 2>/dev/null)" || detail="could not read $marker"
-  doctor_fail "WezTerm reported an error in local.lua: ${detail:-see the WezTerm debug overlay (Ctrl+Shift+L)}" \
-    'Fix ~/.config/wezterm/local.lua, then reload WezTerm'
+  stale=""
+  if [[ "$local_lua" -nt "$marker" ]]; then
+    stale=" This report is older than your last change to local.lua."
+  fi
+  doctor_fail "WezTerm reported an error in local.lua: ${detail:-see the WezTerm debug overlay (Ctrl+Shift+L)}.$stale" \
+    'Fix ~/.config/wezterm/local.lua, then reload WezTerm (Cmd+Shift+R)'
 fi
 
 doctor_verdict
