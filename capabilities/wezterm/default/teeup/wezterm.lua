@@ -277,11 +277,17 @@ local function local_overrides(overrides, state_dir)
   if file then
     file:close()
   end
+  -- A wezterm.lua copied by an older teeup runs local.lua itself and passes
+  -- the result. Running it again would register its wezterm.on callbacks
+  -- twice, so trust that table; a migration replaces unedited copies.
+  if overrides ~= nil then
+    return overrides
+  end
 
   local ok, loaded = pcall(dofile, path)
   if ok and type(loaded) == "table" then
     os.remove(marker)
-    return overrides or loaded
+    return loaded
   end
 
   local detail = ok and ("must return a table, got " .. type(loaded)) or tostring(loaded)

@@ -14,4 +14,11 @@ if [[ -f "$marker" ]]; then
     'Fix ~/.config/wezterm/local.lua, then reload WezTerm (Cmd+Shift+R)'
 fi
 
+# A wezterm.lua copied by an older teeup runs local.lua itself and hides its
+# errors. The update's migration replaced it unless it was edited.
+wezterm_lua="${XDG_CONFIG_HOME:-$HOME/.config}/wezterm/wezterm.lua"
+if [[ -f "$wezterm_lua" ]] && grep -qF 'local ok, loaded = pcall(dofile, wezterm.config_dir .. "/local.lua")' "$wezterm_lua"; then
+  doctor_warn "$wezterm_lua loads local.lua itself, so teeup cannot report errors in local.lua. Copy the local.lua block from $TEEUP_PATH/capabilities/wezterm/config/wezterm/wezterm.lua into it."
+fi
+
 doctor_verdict

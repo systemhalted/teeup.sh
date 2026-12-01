@@ -622,12 +622,19 @@ handler(window)
 handler(window)
 assert(toasts == 1, "only one toast per config load")
 
--- A previously installed thin config can pass the legacy table directly.
+-- A thin config copied before this change runs local.lua itself and passes
+-- the table. The layer must not run local.lua a second time.
 local local_file = assert(io.open("$WEZ/local.lua", "w"))
-local_file:write("error('workspace runtime error')")
+local_file:write("local_runs = (local_runs or 0) + 1\nreturn { font_size = 21 }")
 local_file:close()
 local layer = require("teeup.wezterm")
-assert(layer.config({ font_size = 23 }, "$state").font_size == 16)
+assert(layer.config({ font_size = 21 }, "$state").font_size == 21)
+assert(local_runs == nil, "the layer ran local.lua again for an old thin config")
+
+local_file = assert(io.open("$WEZ/local.lua", "w"))
+local_file:write("error('workspace runtime error')")
+local_file:close()
+assert(layer.config(nil, "$state").font_size == 16)
 handler(window)
 assert(toasts == 2, "another broken load should show another toast")
 DRIVER
@@ -666,6 +673,20 @@ DRIVER
   [[ ! -e "$marker" ]] || return 1
   rm -rf "$fake_dir"
   rm -f "$driver"
+  cleanup_test_env
+}
+
+# An edited wezterm.lua from an older teeup runs local.lua itself, so the
+# layer cannot report its errors. Doctor says so.
+test_doctor_warns_about_an_old_thin_config() {
+  setup
+  DRY_RUN=false "$TEEUP" configure wezterm >/dev/null
+  local out rc=0
+  out="$("$TEEUP" doctor wezterm 2>&1)" || rc=$?
+  assert_not_contains "$out" "loads local.lua itself" "the shipped file is current" || return 1
+  printf '%s\n' 'local ok, loaded = pcall(dofile, wezterm.config_dir .. "/local.lua")' >> "$WEZ/wezterm.lua"
+  out="$("$TEEUP" doctor wezterm 2>&1)" || rc=$?
+  assert_contains "$out" "loads local.lua itself" || return 1
   cleanup_test_env
 }
 
@@ -1002,6 +1023,7 @@ run_test "configure says nothing about MacPorts on Homebrew" test_configure_says
 run_test "theme-apply reloads the config" test_theme_apply_reloads_the_config
 run_test "font-apply reloads the config" test_font_apply_reloads_the_config
 run_test "theme renders a wezterm scheme" test_theme_renders_a_wezterm_scheme
+run_test "doctor warns about an old thin config" test_doctor_warns_about_an_old_thin_config
 run_test "shipped and rendered Lua parses" test_lua_files_parse
 run_test "TEEUP_PATH and TEEUP_STATE_DIR survive a space" test_teeup_path_and_state_dir_survive_a_space
 run_test "TEEUP_PATH and TEEUP_STATE_DIR survive special bytes" test_teeup_path_and_state_dir_survive_special_bytes

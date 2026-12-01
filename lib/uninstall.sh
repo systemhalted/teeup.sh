@@ -1280,7 +1280,7 @@ uninstall_mark_state_dir() {
 # (capabilities/terminal-app/theme-apply's exported .terminal files, final
 # review I5), tools and mise-teeup.toml.last (lib/mise.sh).
 # CONTRIBUTING.md item 34 says a new one belongs here too.
-_UNINSTALL_STATE_ENTRIES="done na toggles migrations stock shims current logs defaults terminal-app tools mise-teeup.toml.last ca-bundle.pem ca-bundle.curlrc ca-bundle.checked"
+_UNINSTALL_STATE_ENTRIES="done na toggles migrations stock shims current logs defaults terminal-app tools mise-teeup.toml.last ca-bundle.pem ca-bundle.curlrc ca-bundle.checked wezterm-local-error"
 
 # _uninstall_is_state_entry <name> -> 0 when <name> is one of
 # _UNINSTALL_STATE_ENTRIES.
