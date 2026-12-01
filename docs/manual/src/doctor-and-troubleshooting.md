@@ -52,6 +52,13 @@ Other commands print to the terminal only.
 
 ## Common problems
 
+### An installed app's command is missing
+
+If teeup finds an app you installed outside Homebrew, it uses that copy.
+When its command is missing from PATH, teeup install and doctor show how to get it.
+For example, open Visual Studio Code and choose **Shell Command: Install 'code' command in PATH** from the Command Palette.
+To replace your existing copy and install its command through Homebrew, run `brew install --cask --force visual-studio-code`.
+
 ### `teeup: command not found` right after bootstrap
 
 The shell that ran `./bootstrap` started before teeup added `~/.local/bin` to your `PATH`.

@@ -9,6 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- **Missing commands for apps installed outside Homebrew.** Install and doctor now explain how to add a missing command such as VS Code's `code` when teeup uses an existing app.
+
 ## [0.4.0-beta] - 2026-11-03
 
 User tools such as ripgrep, Neovim and Starship now come from mise at the versions of the release, and a version you choose with `mise use -g` wins. The installer works on a network that re-signs HTTPS.
