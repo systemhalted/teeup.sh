@@ -152,6 +152,13 @@ _wizard_valid_name() {
     warn "A name cannot be empty."
     return 1
   fi
+  # Left over from a terminal reply that reached the prompt (issue #82).
+  case "$trimmed" in
+    *[[:cntrl:]]* | *'[?'[0-9]*)
+      warn "That contains part of a terminal reply; type the name again."
+      return 1
+      ;;
+  esac
   printf '%s\n' "$trimmed"
   return 0
 }

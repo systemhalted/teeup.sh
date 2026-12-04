@@ -113,6 +113,8 @@ email_valid() {
     return 1
   fi
   case "$v" in
+    # Left over from a terminal reply that reached the prompt (issue #82).
+    *[[:cntrl:]]* | *'[?'[0-9]*) warn "That contains part of a terminal reply; type the address again"; return 1 ;;
     *[[:space:]]*) warn "That contains a space; expected something@something.tld"; return 1 ;;
     # The regex below's final group matches an internal dot too, so
     # "ada@example.com." would otherwise pass with the trailing dot folded

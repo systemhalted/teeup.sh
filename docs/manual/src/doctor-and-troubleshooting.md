@@ -116,8 +116,10 @@ Enable AeroSpace.
 
 The characters are part of a reply from your terminal, not text that you typed.
 The teeup prompts come from `gum`, which asks the terminal a question when a prompt opens.
-If the reply arrives late, `gum` reads part of it as text that you type.
-Delete the characters before you type your answer.
+If the reply arrives in two parts, `gum` reads the second part as text that you type.
+teeup removes these characters from the start of an answer.
+If a name or an email address still contains them, teeup tells you and asks again.
+
 If teeup saved an answer with the characters, change it with `teeup config set`, for example `teeup config set TEEUP_EMAIL you@example.com`.
 
 If you do not want to use `gum`, run `./bootstrap` with plain prompts:

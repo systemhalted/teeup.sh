@@ -821,6 +821,20 @@ test_wizard_name_validator_stores_the_trimmed_value() {
   assert_equals "Ada Lovelace" "$(_wizard_valid_name "  Ada Lovelace  ")" || return 1
   cleanup_test_env
 }
+# Issue #82: a piece of a terminal reply that reached the name prompt.
+test_wizard_name_validator_rejects_a_terminal_reply() {
+  setup
+  source_wizard_validators
+  local bad rc out
+  for bad in '[?2026Ada Lovelace' $'\033[?2026;2$yAda'; do
+    rc=0
+    out="$(_wizard_valid_name "$bad" 2>&1)" || rc=$?
+    assert_failure "$rc" || return 1
+    assert_contains "$out" "part of a terminal reply" || return 1
+  done
+  cleanup_test_env
+}
+
 test_dry_run_summary_is_a_preview_not_a_status_suggestion() {
   setup
   # F1: the closing summary used to tell the user to run `teeup status`, which
@@ -1099,6 +1113,7 @@ run_test "the wizard says nothing about work on a clean answers file" test_the_w
 run_test "the wizard never shows a rejected answer again" test_the_wizard_never_shows_a_rejected_answer_again
 run_test "wizard email validator rejects a trailing dot" test_wizard_email_validator_rejects_a_trailing_dot
 run_test "wizard email validator still accepts a normal address" test_wizard_email_validator_still_accepts_a_normal_address
+run_test "wizard name validator rejects a terminal reply" test_wizard_name_validator_rejects_a_terminal_reply
 run_test "wizard name validator stores the trimmed value" test_wizard_name_validator_stores_the_trimmed_value
 run_test "dry run summary is a preview, not a status suggestion" test_dry_run_summary_is_a_preview_not_a_status_suggestion
 run_test "dry run answers take effect" test_dry_run_answers_take_effect

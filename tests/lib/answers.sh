@@ -713,7 +713,19 @@ test_email_valid_never_repeats_the_answer() {
   cleanup_test_env
 }
 
+# Issue #82: a piece of a terminal reply that reached the email prompt.
+test_email_valid_rejects_a_terminal_reply() {
+  setup
+  local bad err
+  for bad in '[?2026ada@example.com' $'\033[?2026;2$yada@example.com' 'ada[?2026@example.com'; do
+    err="$(email_valid "$bad" 2>&1 >/dev/null)" && { echo "accepted: $bad"; return 1; }
+    assert_contains "$err" "part of a terminal reply" || return 1
+  done
+  cleanup_test_env
+}
+
 run_test "set then get" test_set_then_get
+run_test "email_valid rejects a terminal reply" test_email_valid_rejects_a_terminal_reply
 run_test "set replaces existing key" test_set_replaces_existing_key
 run_test "get default when unset" test_get_default_when_unset
 run_test "machine file wins" test_machine_file_wins
