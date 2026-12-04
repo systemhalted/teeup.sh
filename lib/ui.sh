@@ -32,13 +32,15 @@ ui_rc_or_exit() {
 # piece, but when it arrives split after its "[", gum types the rest into the
 # field (issue #82; still true of gum 2.0.2 with bubbletea 2.2.0). This drops
 # any number of such replies, or pieces of them, from the start of an answer:
-# "2026;2$y", ";2$y", "[?2026". A piece without "$y" is dropped only when it
-# starts with "[?", which no name, email or path does. ui_secret does not
+# "2026;2$y", ";2$y", "[?2026". A piece is dropped only when it ends with
+# ";<0-4>$y", the reply's mode value, or starts with "[?": a real address such
+# as 2$year@example.com is kept. Shorter pieces ("2$y", "y") are left for the
+# name and email checks, which cannot tell them from real text either. ui_secret does not
 # use it: a secret is never shown, so a changed one would fail silently.
 _ui_strip_term_reply() {
   local v="$1"
   local esc=$'\033'
-  local full="^${esc}?\\[?\\??[0-9]*;?[0-9]+\\\$y"
+  local full="^${esc}?\\[?\\??[0-9]*;[0-4]\\\$y"
   local open="^${esc}?\\[\\?[0-9;]*"
   while :; do
     if [[ "$v" =~ $full ]] || [[ "$v" =~ $open ]]; then
@@ -55,7 +57,8 @@ ui_input() {
   local prompt="$1" default="${2:-}" answer rc=0
   if _ui_gum; then
     answer="$(gum input --prompt "$prompt: " --value "$default" --placeholder "$default")" || { rc=$?; _ui_gum_rc $rc; answer=""; }
-    answer="$(_ui_strip_term_reply "$answer")"
+    # An accepted default is what teeup offered, not something gum read.
+    [[ "$answer" == "$default" ]] || answer="$(_ui_strip_term_reply "$answer")"
   else
     printf '%s' "$prompt" >&2
     [[ -n "$default" ]] && printf ' [%s]' "$default" >&2

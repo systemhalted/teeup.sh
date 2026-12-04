@@ -118,7 +118,7 @@ test_strip_term_reply_drops_reply_pieces() {
   setup
   local esc=$'\033' piece
   for piece in "${esc}[?2026;2\$y" "${esc}[?2026;2\$y${esc}[?2027;0\$y" "[?2026;2\$y" \
-    "?2026;2\$y" "2026;2\$y" ";2\$y" "2\$y" "[?2026" "[?2026;2\$y;0\$y"; do
+    "?2026;2\$y" "2026;2\$y" ";2\$y" "[?2026" "[?2026;2\$y;0\$y"; do
     assert_equals "ada@example.com" "$(_ui_strip_term_reply "${piece}ada@example.com")" "piece: ${piece#"$esc"}" || return 1
   done
   cleanup_test_env
@@ -127,7 +127,7 @@ test_strip_term_reply_drops_reply_pieces() {
 test_strip_term_reply_keeps_ordinary_answers() {
   setup
   local v
-  for v in "ada@example.com" "Ada Lovelace" "yvonne" "2026 plans" "[draft] notes" "~/Work" ""; do
+  for v in "ada@example.com" "Ada Lovelace" "yvonne" "2026 plans" "[draft] notes" "docs/Work" "2\$year@example.com" "2026;5\$y" ""; do
     assert_equals "$v" "$(_ui_strip_term_reply "$v")" || return 1
   done
   cleanup_test_env
@@ -151,6 +151,17 @@ test_input_uses_default_when_gum_returns_only_a_reply() {
 printf '2026;2$y\n'
 GUM
   assert_equals "ada@example.com" "$(ui_input "Email" "ada@example.com" </dev/null)" || return 1
+  cleanup_test_env
+}
+
+# An accepted default is kept as it is, whatever it starts with.
+test_input_keeps_an_accepted_default() {
+  setup
+  unset TEEUP_NO_GUM
+  mock_command_script gum <<'GUM'
+printf '[?2026weird@example.com\n'
+GUM
+  assert_equals "[?2026weird@example.com" "$(ui_input "Email" "[?2026weird@example.com" </dev/null)" || return 1
   cleanup_test_env
 }
 
@@ -181,5 +192,6 @@ run_test "strip term reply drops reply pieces" test_strip_term_reply_drops_reply
 run_test "strip term reply keeps ordinary answers" test_strip_term_reply_keeps_ordinary_answers
 run_test "input strips a terminal reply from gum" test_input_strips_a_terminal_reply_from_gum
 run_test "input uses default when gum returns only a reply" test_input_uses_default_when_gum_returns_only_a_reply
+run_test "input keeps an accepted default" test_input_keeps_an_accepted_default
 run_test "secret is not stripped" test_secret_is_not_stripped
 print_summary
