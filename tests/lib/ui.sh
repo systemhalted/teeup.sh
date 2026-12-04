@@ -111,6 +111,71 @@ test_choose_accepts_leading_zero_number() {
 }
 
 echo "lib/ui.sh"
+# Issue #82: gum 2 asks the terminal about modes 2026 and 2027 as it starts.
+# When the answer, ESC[?2026;2$y, arrives split after its "[", gum types the
+# rest into the field. These are the pieces seen with gum 2.0.2.
+test_strip_term_reply_drops_reply_pieces() {
+  setup
+  local esc=$'\033' piece
+  for piece in "${esc}[?2026;2\$y" "${esc}[?2026;2\$y${esc}[?2027;0\$y" "[?2026;2\$y" \
+    "?2026;2\$y" "2026;2\$y" ";2\$y" "[?2026" "[?2026;2\$y;0\$y"; do
+    assert_equals "ada@example.com" "$(_ui_strip_term_reply "${piece}ada@example.com")" "piece: ${piece#"$esc"}" || return 1
+  done
+  cleanup_test_env
+}
+
+test_strip_term_reply_keeps_ordinary_answers() {
+  setup
+  local v
+  for v in "ada@example.com" "Ada Lovelace" "yvonne" "2026 plans" "[draft] notes" "docs/Work" "2\$year@example.com" "2026;5\$y" ""; do
+    assert_equals "$v" "$(_ui_strip_term_reply "$v")" || return 1
+  done
+  cleanup_test_env
+}
+
+test_input_strips_a_terminal_reply_from_gum() {
+  setup
+  unset TEEUP_NO_GUM
+  mock_command_script gum <<'GUM'
+printf '\033[?2026;2$yada@example.com\n'
+GUM
+  assert_equals "ada@example.com" "$(ui_input "Email" </dev/null)" || return 1
+  cleanup_test_env
+}
+
+# Nothing but a reply piece is an empty answer, so the default applies.
+test_input_uses_default_when_gum_returns_only_a_reply() {
+  setup
+  unset TEEUP_NO_GUM
+  mock_command_script gum <<'GUM'
+printf '2026;2$y\n'
+GUM
+  assert_equals "ada@example.com" "$(ui_input "Email" "ada@example.com" </dev/null)" || return 1
+  cleanup_test_env
+}
+
+# An accepted default is kept as it is, whatever it starts with.
+test_input_keeps_an_accepted_default() {
+  setup
+  unset TEEUP_NO_GUM
+  mock_command_script gum <<'GUM'
+printf '[?2026weird@example.com\n'
+GUM
+  assert_equals "[?2026weird@example.com" "$(ui_input "Email" "[?2026weird@example.com" </dev/null)" || return 1
+  cleanup_test_env
+}
+
+# A secret is never shown, so a changed one would fail silently: leave it.
+test_secret_is_not_stripped() {
+  setup
+  unset TEEUP_NO_GUM
+  mock_command_script gum <<'GUM'
+printf '2$yKey\n'
+GUM
+  assert_equals '2$yKey' "$(ui_secret "Value" </dev/null)" || return 1
+  cleanup_test_env
+}
+
 run_test "input reads piped answer" test_input_reads_piped_answer
 run_test "input uses default on empty line" test_input_uses_default_on_empty_line
 run_test "input reads a value with no trailing newline" test_input_reads_a_value_with_no_trailing_newline
@@ -123,4 +188,10 @@ run_test "secret uses gum password mode" test_secret_uses_gum_password_mode
 run_test "gum is used when available" test_gum_is_used_when_available
 run_test "Ctrl-C in gum stops the run" test_ctrl_c_in_gum_stops_the_run
 run_test "choose accepts leading zero number" test_choose_accepts_leading_zero_number
+run_test "strip term reply drops reply pieces" test_strip_term_reply_drops_reply_pieces
+run_test "strip term reply keeps ordinary answers" test_strip_term_reply_keeps_ordinary_answers
+run_test "input strips a terminal reply from gum" test_input_strips_a_terminal_reply_from_gum
+run_test "input uses default when gum returns only a reply" test_input_uses_default_when_gum_returns_only_a_reply
+run_test "input keeps an accepted default" test_input_keeps_an_accepted_default
+run_test "secret is not stripped" test_secret_is_not_stripped
 print_summary
