@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Fixed
+- **`teeup update` stops waiting on a broken Homebrew.** If `brew update` fails, teeup skips the package upgrade on this run and tries it again on the next update. Before, a failed Homebrew Ruby download could make the update seem frozen.
 - **Terminal replies in prompts.** teeup removes characters such as `[?2026` that `gum` reads from a terminal reply. A name or email address that still contains them is refused, and the wizard asks again.
 - **Missing commands for apps installed outside Homebrew.** Install and doctor now explain how to add a missing command such as VS Code's `code` when teeup uses an existing app.
 - **WezTerm reports broken local overrides.** If `local.lua` raises an error or returns a value other than a table, WezTerm uses teeup's defaults and reports the error in a notification, the debug overlay and `teeup doctor wezterm`. `teeup update` replaces `~/.config/wezterm/wezterm.lua` if you did not edit it. If you edited it, `teeup doctor wezterm` tells you which block to copy.

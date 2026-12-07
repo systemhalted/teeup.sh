@@ -580,7 +580,13 @@ cmd_update() {
   if [[ $rc -ne 0 ]]; then failed=1; fi
   head_after="$(_update_head)"
 
-  pkg_update || { warn "$(pkg_backend_label) could not refresh its index."; failed=1; }
+  # A failed refresh can leave the package manager unable to run at all: a
+  # Homebrew whose portable Ruby download failed tries that download again on
+  # every brew command, and the upgrade below asks brew about each package with
+  # its output hidden, so a stalled download looked like a frozen update (a
+  # work Mac, 2026-12-07). The upgrade waits for the next update instead.
+  local index_ok=true
+  pkg_update || { warn "$(pkg_backend_label) could not refresh its index."; failed=1; index_ok=false; }
   # Package-manager formulae cannot be pinned (#112), so they move only when
   # teeup does: a new release, or new commits on the main channel. An update
   # that stays on the same commit leaves their versions where they are. A
@@ -597,7 +603,12 @@ cmd_update() {
   elif state_done check update-upgrade-pending; then
     upgrade_why="pending"
   fi
-  if [[ -n "$upgrade_why" ]]; then
+  if [[ -n "$upgrade_why" && "$index_ok" != "true" ]]; then
+    if [[ "$upgrade_why" == "moved" && "$DRY_RUN" != "true" ]]; then
+      state_done mark update-upgrade-pending || true
+    fi
+    warn "Skipping the package upgrade because $(pkg_backend_label) could not refresh. Fix $(pkg_backend_label) (for Homebrew, run: brew update), then run teeup update again to upgrade the packages."
+  elif [[ -n "$upgrade_why" ]]; then
     if [[ "$upgrade_why" == "pending" ]]; then
       log "The last update moved teeup to a new commit but could not upgrade every package, so this update tries again."
     fi
