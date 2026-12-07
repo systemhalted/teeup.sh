@@ -2040,9 +2040,40 @@ EOF2
   out="$(run_in_new_group "$TEEUP" update 2>&1)" || rc=$?
   assert_equals 1 "$rc" "a failed refresh still fails the update" || return 1
   assert_contains "$out" "Homebrew could not refresh its index." || return 1
-  assert_contains "$(cat "$MOCK_LOG")" "brew upgrade --formula ripgrep" "the update carries on" || return 1
   assert_contains "$out" "configure:alpha" "the update carries on" || return 1
   assert_not_contains "$out" "Stopped (Ctrl-C)." || return 1
+  cleanup_test_env
+}
+
+# A failed refresh can leave brew unable to run (a portable Ruby download that
+# fails on every brew command). The upgrade asks brew about each package with
+# its output hidden, so it waits for the next update, which upgrades on the
+# same commit because the move is recorded.
+test_update_skips_the_upgrade_when_brew_update_fails() {
+  setup
+  mock_update_world
+  printf 'packages="ripgrep"\n' >> "$TEEUP_CAPS_DIR/alpha/capability"
+  "$TEEUP" install alpha >/dev/null
+  mock_command_script brew <<'EOF2'
+case "$1" in
+  update) exit 1 ;;
+esac
+exit 0
+EOF2
+  : > "$MOCK_LOG"
+  local rc=0 out
+  out="$("$TEEUP" update 2>&1)" || rc=$?
+  assert_failure "$rc" || return 1
+  assert_not_contains "$(cat "$MOCK_LOG")" "brew upgrade" "no upgrade after a failed refresh" || return 1
+  assert_not_contains "$(cat "$MOCK_LOG")" "brew list" "no package checks after a failed refresh" || return 1
+  assert_contains "$out" "Skipping the package upgrade because Homebrew could not refresh." || return 1
+  assert_contains "$out" "configure:alpha" "the rest of the update still runs" || return 1
+  assert_file_exists "$TEST_HOME/$UPGRADE_PENDING_MARKER" "the move is recorded for the next update" || return 1
+  mock_command brew 0 ""
+  : > "$MOCK_LOG"
+  out="$("$TEEUP" update 2>&1)" || { echo "the next update failed: $out"; return 1; }
+  assert_contains "$(cat "$MOCK_LOG")" "brew upgrade --formula ripgrep" "the next update upgrades on the same commit" || return 1
+  [[ ! -e "$TEST_HOME/$UPGRADE_PENDING_MARKER" ]] || { echo "a successful upgrade must clear the record"; return 1; }
   cleanup_test_env
 }
 
@@ -3333,6 +3364,7 @@ run_test "update refuses a channel flag with a capability" test_update_refuses_a
 run_test "update channel flag dry run writes nothing" test_update_channel_flag_dry_run_writes_nothing
 run_test "update tells a main user that it now follows releases" test_update_tells_a_main_user_that_it_now_follows_releases
 run_test "update stops when Ctrl-C interrupts brew update" test_update_stops_when_ctrl_c_interrupts_brew_update
+run_test "update skips the upgrade when brew update fails" test_update_skips_the_upgrade_when_brew_update_fails
 run_test "update carries on when brew update fails without Ctrl-C" test_update_carries_on_when_brew_update_fails_without_ctrl_c
 run_test "lazy-run leaves Ctrl-C to the command it execs" test_lazy_run_leaves_ctrl_c_to_the_command_it_execs
 run_test "config reads and explains the update channel" test_config_reads_and_explains_the_update_channel
